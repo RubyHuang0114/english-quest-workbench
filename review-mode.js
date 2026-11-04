@@ -26,6 +26,14 @@
       String(derived).split(/[,，、/]/).map(x => x.trim()).filter(x => /^[a-z-]+$/i.test(x)).forEach(w => put('unit3', w, meaning, '', '', note));
     });
   }
+  const u2=window.U2_CLASSROOM;
+  if(u2){
+    u2.sections.forEach(s=>{
+      s.words.forEach(([w,pos,meaning])=>put('U2',w,meaning,pos));
+      s.phrases.forEach(([w,meaning])=>put('U2',w,meaning,'phr.'));
+    });
+    [['honest','adj.','诚实的；honesty n. 诚实；dishonest adj. 不诚实的'],['live','v.','生活；alive adj. 活着的'],['teenage','adj.','青少年的；teenager n. 青少年'],['difficult','adj.','困难的；difficulty n. 困难'],['stay','v.','停留；staying 动名词'],['finish','v.','完成'],['travel','v.','旅行；travelling / traveling 动名词'],['go','v.','去；had better not go'],['weak','adj.','薄弱的；weakness n. 弱点'],['deep','adj. / adv.','深的；deeply adv. 深深地'],['disappointment','n.','失望；disappointed adj. 感到失望的'],['firm','adj.','坚定的；firmly adv. 坚定地'],['final','adj.','最终的；finally adv. 最终'],['finally','adv.','最终；由 final 派生']].forEach(([w,pos,m])=>{const [meaning,...note]=m.split('；');put('U2',w,meaning,pos);const card=entries.get('U2|'+w);card.note=note.join('；');if(w==='live')card.ipa='/lɪv/';});
+  }
   const partsOfSpeech = {
     'n.':'language exhibition translation volunteer culture magazine newspaper challenge machine traffic model solution goal progress experience skill mistake roof gardening difficulty umbrella cotton course mind fear radio hobby belief teenager breath crowd advice actor photographer director designer keeper owner studio scene alarm shape line moment event camera practice beauty accessory hairpin scarf comment service fireman artist actress engineer officer role page knowledge education biology training train customer market restaurant pride kilometre centre center greeting method railway address guide guidance art action engine architecture architect entertainment arrival biologist readiness communication freshness simplicity addresser',
     'v.':'improve discuss succeed remind separate accept follow face respond prepare design compete decide disappoint perform serve arrive taste greet trust respect live entertain practise practice act educate communicate train guide know',
@@ -47,6 +55,7 @@
   const grammar = new Set(['grammar','tenses']);
   const lookup = (q,word) => entries.get(q.unit+'|'+word)||[...entries.values()].find(e=>e.word.toLowerCase()===word);
   function term(q) {
+    if(q.reviewTerm)return q.reviewTerm;
     if (q.skill === 'verbs') {
       const base = String(q.explain || '').split('→')[0].trim().toLowerCase();
       return lookup(q,base) ? base : null;

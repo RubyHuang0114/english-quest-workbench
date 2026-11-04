@@ -5,7 +5,7 @@ class Clock extends Date{constructor(...args){super(...(args.length?args:[now]))
 const nodes=new Map();const node=s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',textContent:'',value:'',style:{},classList:{toggle(){}},scrollIntoView(){},blur(){},click(){},append(){},remove(){},files:[]});return nodes.get(s)};
 const ctx={console,Date:Clock,setTimeout:()=>1,clearTimeout(){},Blob,URL,SpeechSynthesisUtterance:function(){},document:{documentElement:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:{append(){}},createElement:()=>node('a')},localStorage:{getItem:()=>null,setItem(){}},window:{scrollTo(){}}};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/data.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/audio.js','utf8'),ctx);
-for(const f of ['modules/catalog.js','modules/unit3-handout.js','content.js','dialogues.js','dialogue04.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx);
+for(const f of ['modules/catalog.js','modules/unit3-handout.js','modules/u2-classroom.js','content.js','dialogues.js','dialogue04.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx);
 vm.runInContext(fs.readFileSync(__dirname+'/review-mode.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync(__dirname+'/ipa-data.js','utf8'),ctx);
 let code=fs.readFileSync(__dirname+'/app.js','utf8').replace('// 只暴露只读内容计数',`window.__test={start,submit,action,metric,buildQueue,validState,norm,get state(){return state},get session(){return session},choose(a,e,r,h=false){sel=a;evidence=e;relation=r;hintUsed=h},reset(){state={version:1,history:[],mistakes:{},xp:0,theme:'robot',sound:false,streak:0}}};\n// 只暴露只读内容计数`);
@@ -29,11 +29,13 @@ t.reset();let mix=t.buildQueue('mixed',12);check(new Set(mix.map(q=>q.skill)).si
 check(t.norm("You've")!==t.norm('You have'),'不盲目接受未支持表达');check(t.norm("We don’t need to leave now!")===t.norm('We do not need to leave now.'),'缩写和标点规范化');check(!t.validState({version:1,history:[null]}),'损坏备份被拒绝');check(t.validState(t.state),'自身档案可再次导入');
 for(const skill of ['verbs','vocab','listening']){t.reset();t.start(skill,12);check(t.session.reviewing&&t.session.review.cards.length===5,'词汇类先复习5个目标词：'+skill);check(t.session.queue.every(q=>t.session.review.cards.some(c=>c.word.toLowerCase()===ctx.window.REVIEW_MODE.term(q))),'本组题只考复习词：'+skill)}
 for(const skill of ['grammar','tenses']){t.reset();t.start(skill,12);check(t.session.reviewing&&t.session.review.modules.length===1,'语法类先复习一个专题：'+skill);check(t.session.queue.every(q=>ctx.window.REVIEW_MODE.moduleKey(q)===t.session.review.modules[0].key),'题目与专题一致：'+skill)}
+t.reset();t.action('u2-source',{dataset:{skill:'vocab'}});check(t.session.reviewing&&t.session.review.cards.length<=5&&t.session.queue.every(q=>q.source==='module:u2-classroom-process'),'U2课堂单词形直达且先复习');
+t.action('u2-source',{dataset:{skill:'grammar'}});check(t.session.reviewing&&t.session.review.modules[0].key==='U2'&&t.session.queue.length===4,'U2课堂单语法纠错直达');
 node('#review-confirm').checked=false;t.action('begin-review',{});check(t.session.reviewing,'未确认时不可进入练习');node('#review-confirm').checked=true;t.action('begin-review',{});check(!t.session.reviewing,'确认后进入练习');
 const bear=D.verbs.find(v=>v.base==='bear');check(bear.pp==='borne','bear 忍受校正');check(!Q.some(q=>q.prompt.includes('can（')&&q.prompt.includes('过去分词')),'情态动词不生成分词默写');
 
 const dialogue=Q.filter(q=>q.skill==='dialogue');
-check(Q.length===943+ctx.window.REVIEW_MODULES[1].questions.length&&dialogue.length===146,'保留既有题目并接入U3七页讲义');
+check(Q.length===943+ctx.window.REVIEW_MODULES[1].questions.length+ctx.window.REVIEW_MODULES[2].questions.length&&dialogue.length===146,'保留既有题目并接入U2课堂单与U3七页讲义');
 for(const u of ['U1','U2','unit3'])check(dialogue.filter(q=>q.unit===u).length===14,'每单元14题');
 for(const c of ctx.window.DIALOGUE_CONTENT.cases){const qs=dialogue.filter(q=>q.caseId===c.id);check(qs.length===(c.count||5)&&new Set(qs.map(q=>q.blank)).size===(c.count||5),'每组原题空位齐全');}
 const dq=dialogue.find(q=>q.type==='dialogue');t.reset();answer(dq,undefined,false,false);check(t.state.mistakes[dq.id]&&t.metric('dialogue').score===0,'答案对但关联错不能视为掌握');
