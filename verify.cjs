@@ -6,10 +6,14 @@ const nodes=new Map();const node=s=>{if(!nodes.has(s))nodes.set(s,{innerHTML:'',
 const ctx={console,Date:Clock,setTimeout:()=>1,clearTimeout(){},Blob,URL,SpeechSynthesisUtterance:function(){},document:{documentElement:{dataset:{}},querySelector:node,querySelectorAll:()=>[],addEventListener(){},body:{append(){}},createElement:()=>node('a')},localStorage:{getItem:()=>null,setItem(){}},window:{scrollTo(){}}};
 vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/data.js','utf8'),ctx);vm.runInContext(fs.readFileSync(__dirname+'/audio.js','utf8'),ctx);
 for(const f of ['modules/catalog.js','modules/unit3-handout.js','content.js','dialogues.js','dialogue04.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/review-mode.js','utf8'),ctx);
+vm.runInContext(fs.readFileSync(__dirname+'/ipa-data.js','utf8'),ctx);
 let code=fs.readFileSync(__dirname+'/app.js','utf8').replace('// 只暴露只读内容计数',`window.__test={start,submit,action,metric,buildQueue,validState,norm,get state(){return state},get session(){return session},choose(a,e,r,h=false){sel=a;evidence=e;relation=r;hintUsed=h},reset(){state={version:1,history:[],mistakes:{},xp:0,theme:'robot',sound:false,streak:0}}};\n// 只暴露只读内容计数`);
 vm.runInContext(fs.readFileSync(__dirname+'/rewards.js','utf8'),ctx);vm.runInContext(code,ctx);const t=ctx.window.__test,D=ctx.window.REVIEW_DATA,Q=D.questions;let checks=0;
 const check=(condition,message)=>{assert(condition,message);checks++};
 check(Q.length>=650,'题库完整');check(D.verbs.length===102,'原表102项全部保留');check(new Set(Q.map(q=>q.id)).size===Q.length,'题目ID唯一');
+for(const entry of ctx.window.REVIEW_MODE.entries.values())for(const word of entry.word.match(/[a-z]+/gi)||[])check(!!ctx.window.REVIEW_IPA[word.toLowerCase()],'复习词条有离线音标：'+word);
+check(ctx.window.REVIEW_IPA.read==='/ɹid/','read 原形发音与过去式分开');
 const dist=[0,0,0,0];
 for(const q of Q){check(q.explain&&q.source&&q.prompt,'每题有题干解析出处');if(q.options){check(q.answer>=0&&q.answer<q.options.length,'选择索引有效');check(new Set(q.options).size===q.options.length,'无重复选项');if(q.options.length===4)dist[q.answer]++}else check(q.answer.length>0&&q.answer.every(a=>a&&a!=='/'),'文本答案有效');if(['reading','dialogue'].includes(q.type))check(q.sentences[q.evidence]&&q.relations[q.relation],'阅读证据索引有效')}
 check(dist.every(n=>n>15),'正确选项位置分散');
@@ -23,6 +27,9 @@ t.reset();for(const q of Q.filter(q=>q.skill==='grammar').slice(0,5))answer(q);c
 t.reset();for(let i=0;i<6;i++)answer(v);check(!t.metric('verbs').ready,'反复刷同一题不能建立能力基线');
 t.reset();let mix=t.buildQueue('mixed',12);check(new Set(mix.map(q=>q.skill)).size===7,'混合覆盖七维');check(new Set(mix.map(q=>q.id)).size===12,'混合不重复');check(t.buildQueue('verbs',12,'U1','dictation').length===0,'无匹配筛选返回空');
 check(t.norm("You've")!==t.norm('You have'),'不盲目接受未支持表达');check(t.norm("We don’t need to leave now!")===t.norm('We do not need to leave now.'),'缩写和标点规范化');check(!t.validState({version:1,history:[null]}),'损坏备份被拒绝');check(t.validState(t.state),'自身档案可再次导入');
+for(const skill of ['verbs','vocab','listening']){t.reset();t.start(skill,12);check(t.session.reviewing&&t.session.review.cards.length===5,'词汇类先复习5个目标词：'+skill);check(t.session.queue.every(q=>t.session.review.cards.some(c=>c.word.toLowerCase()===ctx.window.REVIEW_MODE.term(q))),'本组题只考复习词：'+skill)}
+for(const skill of ['grammar','tenses']){t.reset();t.start(skill,12);check(t.session.reviewing&&t.session.review.modules.length===1,'语法类先复习一个专题：'+skill);check(t.session.queue.every(q=>ctx.window.REVIEW_MODE.moduleKey(q)===t.session.review.modules[0].key),'题目与专题一致：'+skill)}
+node('#review-confirm').checked=false;t.action('begin-review',{});check(t.session.reviewing,'未确认时不可进入练习');node('#review-confirm').checked=true;t.action('begin-review',{});check(!t.session.reviewing,'确认后进入练习');
 const bear=D.verbs.find(v=>v.base==='bear');check(bear.pp==='borne','bear 忍受校正');check(!Q.some(q=>q.prompt.includes('can（')&&q.prompt.includes('过去分词')),'情态动词不生成分词默写');
 
 const dialogue=Q.filter(q=>q.skill==='dialogue');
