@@ -71,15 +71,17 @@
     return match ? match[1].toLowerCase() : null;
   }
   function moduleKey(q) {
+    if(q.module)return q.module;
     if (q.skill === 'tenses') return '完成时';
     if (q.skill !== 'grammar') return null;
     return modules[q.unit] ? q.unit : '完成时';
   }
   function select(pool, skill, count, order, history) {
     if (lexical.has(skill)) {
-      const keys = [...new Set(pool.map(term).filter(k => pool.some(q=>term(q)===k&&lookup(q,k))))];
+      const ids=new Map(pool.map(q=>[q.id,term(q)])),counts=new Map();for(const h of history){const k=ids.get(h.qid);counts.set(k,(counts.get(k)||0)+1)}
+      const keys = [...new Set(pool.filter(q=>ids.get(q.id)&&lookup(q,ids.get(q.id))).map(q=>ids.get(q.id)))];
       if (!keys.length) return null;
-      const practiced = k => history.filter(h => pool.some(q => q.id === h.qid && term(q) === k)).length;
+      const practiced = k => counts.get(k)||0;
       const indexed = keys.map((k, i) => ({k, i, seen:practiced(k), random:Math.random()}));
       indexed.sort((a,b) => a.seen-b.seen || (order === 'shuffle' ? a.random-b.random : a.i-b.i));
       const chosen = indexed.slice(0,5).map(x => x.k);
@@ -96,9 +98,12 @@
     }
     if (grammar.has(skill)) {
       const keys = [...new Set(pool.map(moduleKey).filter(Boolean))];
+      const byId=new Map(pool.map(q=>[q.id,moduleKey(q)])), totals=new Map();for(const h of history){const k=byId.get(h.qid);totals.set(k,(totals.get(k)||0)+1)}
       if (!keys.length) return null;
-      const key = order === 'shuffle' ? keys[Math.floor(Math.random()*keys.length)] : keys.sort((a,b) => history.filter(h => pool.some(q => q.id===h.qid && moduleKey(q)===a)).length-history.filter(h => pool.some(q => q.id===h.qid && moduleKey(q)===b)).length)[0];
-      return {queue:pool.filter(q => moduleKey(q)===key).slice(0,count), cards:[], modules:[{key,...modules[key]}]};
+      const key = order === 'shuffle' ? keys[Math.floor(Math.random()*keys.length)] : keys.sort((a,b) => (totals.get(a)||0)-(totals.get(b)||0))[0];
+      const seen=new Map(); for(const h of history)seen.set(h.qid,(seen.get(h.qid)||0)+1);
+      const candidates=pool.filter(q=>moduleKey(q)===key); if(order==='shuffle')candidates.sort(()=>Math.random()-.5);
+      return {queue:candidates.sort((a,b)=>(seen.get(a.id)||0)-(seen.get(b.id)||0)).slice(0,count), cards:[], modules:[{key,...modules[key]}]};
     }
     return null;
   }

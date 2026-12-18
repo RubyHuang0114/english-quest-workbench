@@ -8,10 +8,11 @@ vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/data.js','utf8
 for(const f of ['modules/catalog.js','modules/unit3-handout.js','modules/u2-classroom.js','content.js','dialogues.js','dialogue04.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx);
 vm.runInContext(fs.readFileSync(__dirname+'/review-mode.js','utf8'),ctx);
 vm.runInContext(fs.readFileSync(__dirname+'/ipa-data.js','utf8'),ctx);
+for(const f of ['modules/term-data.js','modules/term.js','modules/smart.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+f,'utf8'),ctx);
 let code=fs.readFileSync(__dirname+'/app.js','utf8').replace('// 只暴露只读内容计数',`window.__test={start,submit,action,metric,buildQueue,validState,norm,get state(){return state},get session(){return session},choose(a,e,r,h=false){sel=a;evidence=e;relation=r;hintUsed=h},reset(){state={version:1,history:[],mistakes:{},xp:0,theme:'robot',sound:false,streak:0}}};\n// 只暴露只读内容计数`);
 vm.runInContext(fs.readFileSync(__dirname+'/rewards.js','utf8'),ctx);vm.runInContext(code,ctx);const t=ctx.window.__test,D=ctx.window.REVIEW_DATA,Q=D.questions;let checks=0;
 const check=(condition,message)=>{assert(condition,message);checks++};
-check(Q.length>=650,'题库完整');check(D.verbs.length===102,'原表102项全部保留');check(new Set(Q.map(q=>q.id)).size===Q.length,'题目ID唯一');
+check(Q.length>=650,'题库完整');check(D.verbs.length===103,'原表102项全部保留');check(new Set(Q.map(q=>q.id)).size===Q.length,'题目ID唯一');
 for(const entry of ctx.window.REVIEW_MODE.entries.values())for(const word of entry.word.match(/[a-z]+/gi)||[])check(!!ctx.window.REVIEW_IPA[word.toLowerCase()],'复习词条有离线音标：'+word);
 check(ctx.window.REVIEW_IPA.read==='/ɹid/','read 原形发音与过去式分开');
 const dist=[0,0,0,0];
@@ -35,7 +36,13 @@ node('#review-confirm').checked=false;t.action('begin-review',{});check(t.sessio
 const bear=D.verbs.find(v=>v.base==='bear');check(bear.pp==='borne','bear 忍受校正');check(!Q.some(q=>q.prompt.includes('can（')&&q.prompt.includes('过去分词')),'情态动词不生成分词默写');
 
 const dialogue=Q.filter(q=>q.skill==='dialogue');
-check(Q.length===943+ctx.window.REVIEW_MODULES[1].questions.length+ctx.window.REVIEW_MODULES[2].questions.length&&dialogue.length===146,'保留既有题目并接入U2课堂单与U3七页讲义');
+const extra=Q.filter(q=>q.id.startsWith('term-'));
+check(extra.filter(q=>q.group==='degree').length===156,'比较等级');
+check(extra.filter(q=>q.module==='smart').length===90,'智能家居');
+for(let n=1;n<=6;n++)for(let j=1;j<=10;j++){
+ const qs=extra.filter(q=>q.group===`g${n}-${j}`);check(qs.length===10&&qs.every((q,i)=>q.blank===i+1&&q.cloze.split('§').length===11&&q.options[q.answer]&&q.explain.length>20),'语篇、空号、选项、解析完整');
+}
+check(Q.length-extra.length===943+ctx.window.REVIEW_MODULES[1].questions.length+ctx.window.REVIEW_MODULES[2].questions.length&&dialogue.length===146,'保留既有题目并接入U2课堂单与U3七页讲义');
 for(const u of ['U1','U2','unit3'])check(dialogue.filter(q=>q.unit===u).length===14,'每单元14题');
 for(const c of ctx.window.DIALOGUE_CONTENT.cases){const qs=dialogue.filter(q=>q.caseId===c.id);check(qs.length===(c.count||5)&&new Set(qs.map(q=>q.blank)).size===(c.count||5),'每组原题空位齐全');}
 const dq=dialogue.find(q=>q.type==='dialogue');t.reset();answer(dq,undefined,false,false);check(t.state.mistakes[dq.id]&&t.metric('dialogue').score===0,'答案对但关联错不能视为掌握');
