@@ -29,6 +29,7 @@ U6|不定代词|I asked two guides. ___ of them knew the way, so I had to use a 
  const grammar=['冠词','冠词','日期介词','副词修饰动作','建议句型','建议句型','形式宾语','日常表达','双宾语','宾语补足语','双宾语','双宾语','不定式','宾语补足语','形容词搭配','介词后动名词','不定式','不可数名词','形容词搭配','非谓语动词','介词后动名词','一般过去','助动词后原形','一般将来','指示代词','情态动词','建议句型','need 的用法','情态动词','建议句型','介词后动名词','同义转换','不可数名词','固定介词','非谓语动词','同级比较'];
  const timeline=['现在完成','一般过去','过去完成','现在完成','现在完成','过去完成','一般过去','had 的辨析','had 的辨析','have 的辨析','过去分词','过去完成','延续性动词','been / gone','been / gone','过去完成','already / yet','时间介词','时间介词','过去完成','时态线索','时态线索','过去完成','时态线索'];
  function classify(q){
+  if(q.clock)return q.chunks?null:[q.clock==='pair'?6:5,'时间专项 · '+q.topic];
   if(q.cloze||q.parentId||q.passage||q.prompt.length>165)return;
   const id=q.id,n=Number(id.slice(1)),a=answer(q),p=q.prompt;
   if(q.source==='watch-core')return [6,q.topic];
@@ -53,7 +54,7 @@ U6|不定代词|I asked two guides. ___ of them knew the way, so I had to use a 
  const limit=()=>[0,6].includes(new Date(now()).getDay())?4:1;
  function settings(s){return s.watch??={days:{},units:[...units],exam:'',saved:[]}}
  function daily(s){const w=settings(s);for(const k of Object.keys(w.days))if(ordinal(now())-Date.parse(k)/day>14)delete w.days[k];return w.days[date()]??={runs:[]}}
- function scope(c,w){return w.units.includes(c.q.unit)||c.q.alsoUnits?.some(u=>w.units.includes(u))||['动词表','完成时'].includes(c.q.unit)}
+ function scope(c,w){return w.units.includes(c.q.unit)||c.q.alsoUnits?.some(u=>w.units.includes(u))||['动词表','完成时'].includes(c.q.unit)||c.q.clock&&w.units.length===units.length}
  function plan(s,mode=0){
   const w=settings(s),data=stats(s),today=ordinal(now()),seen=new Set(s.history.filter(h=>ordinal(h.time)===today).map(h=>h.qid)),used=new Set(),picked=new Set(),out=[],covered=new Set();
   const left=w.exam?Date.parse(w.exam)/day-today:Infinity,urgent=left>=0&&left<=6,priority=[3,5,2,3][mode];

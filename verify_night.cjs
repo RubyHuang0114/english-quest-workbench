@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');global.window=global;global.localStorage={getItem:()=>null};
-for(const f of ['data','modules/catalog','modules/unit3-handout','modules/u2-classroom','content','dialogues','dialogue04','review-mode','modules/term-data','modules/term','modules/smart','modules/night'])require('./'+f+'.js');
+for(const f of ['data','modules/catalog','modules/unit3-handout','modules/u2-classroom','content','dialogues','dialogue04','review-mode','modules/term-data','modules/term','modules/smart','modules/time-data','modules/time-lab','modules/night'])require('./'+f+'.js');
 let t=+new Date(2026,11,18,21);Date.now=()=>t;const w=createWatch(REVIEW_DATA,{}),s={history:[],mistakes:{}};assert.equal(w.limit(),1);
 for(let i=0;i<100;i++){const p=w.plan(s,i%4);assert.equal(p.length,8);assert.equal(new Set(p.map(x=>x.id)).size,8);assert.deepEqual(p.map(x=>x.area),[0,0,1,2,3,4,5,6]);assert(p.every(x=>!w.byId.get(x.id).cloze))}
 const item=[...w.index.values()].find(x=>x.area===0&&x.q.type==='dictation'&&x.label==='camera'),record=(correct,unsure=false)=>s.history.push({qid:item.q.id,time:t,correct,unsure});const stats=()=>w.stats(s).get(item.key);
