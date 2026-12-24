@@ -57,8 +57,22 @@ U6|不定代词|I asked two guides. ___ of them knew the way, so I had to use a 
  function settings(s){return s.watch??={days:{},units:[...units],exam:'',saved:[]}}
  function daily(s){const w=settings(s);for(const k of Object.keys(w.days))if(ordinal(now())-Date.parse(k)/day>14)delete w.days[k];return w.days[date()]??={runs:[]}}
  function scope(c,w){return w.units.includes(c.q.unit)||c.q.alsoUnits?.some(u=>w.units.includes(u))||['动词表','完成时'].includes(c.q.unit)||(c.q.clock||c.q.paper)&&w.units.length===units.length}
+ // Keep only the latest measured attempt for a due knowledge point.
+ function paceTargets(data,today){
+  const targets=new Map();
+  for(const group of api.cross?.().groups||[])for(const band of [0,2])for(const row of group.bins[band]){
+   const c=index.get(row.id);if(!c)continue;
+   const x=data.get(c.key);if(!x||x.last.qid!==row.id||x.last.time!==row.at||x.last.hinted||x.last.unsure||x.lastDay>=today||x.due>today)continue;
+   if(row.result==='正确'&&!x.last.correct)continue;
+   const pace=row.result==='错误'?(band===0?'contrast':'support'):(band===2?'practice':'space');
+   targets.set(c.key,{pace,original:row.id,level:c.q.level,type:c.q.type});
+  }
+  return targets;
+ }
+ const instructions={contrast:'辨析练习 · 先找限制条件，再检查一次答案。',support:'拆步练习 · 先读懂题意，再找依据。卡住可以点「提示」。',practice:'熟练练习 · 用上次的步骤独立做一遍，不必抢时间。',space:'间隔回访 · 换个角度试试。'};
  function plan(s,mode=0){
   const w=settings(s),data=stats(s),today=ordinal(now()),seen=new Set(s.history.filter(h=>ordinal(h.time)===today).map(h=>h.qid)),used=new Set(),picked=new Set(),out=[],covered=new Set();
+  const targets=paceTargets(data,today);let targeted=0;
   const left=w.exam?Date.parse(w.exam)/day-today:Infinity,urgent=left>=0&&left<=6,priority=[3,5,2,3][mode];
   const quotas=urgent?{修复:3,探测:1,回访:3}:left>=7&&left<=13?{修复:3,探测:1,回访:3}:mode===1?{修复:5,探测:1,回访:1}:mode===2?{修复:2,探测:3,回访:2}:mode===3?{修复:2,探测:2,回访:3}:{修复:priority,探测:2,回访:2};
   const pool=cards.filter(c=>scope(c,w)),focus=['U6','U1','unit3','U4','U5','U6','U2'][new Date(now()).getDay()];
@@ -69,9 +83,19 @@ U6|不定代词|I asked two guides. ___ of them knew the way, so I had to use a 
    if(!list.length)list=pool.filter(c=>!used.has(c.q.id)&&c.area!==6);
    let best,high=-Infinity;
    for(const c of list){const {q,key}=c,x=data.get(key),m=s.mistakes[q.id],kind=!x?'探测':!x.days||m&&!m.resolved&&m.due<=now()?'修复':x.due<=today?'回访':'巩固';
-    const score=(kind==='修复'?quotas.修复>0?105:38:kind==='回访'?quotas.回访>0?85:32:kind==='探测'?quotas.探测>0?68:26:0)+(x?.last?.qid!==q.id&&x?9:0)+(!q.options&&x?.level===1?12:0)+(q.unit===focus?5:0)+(mode>=2?q.level*6:0)+(mode===1&&w.saved.includes(q.id)?95:0)+(mode===3&&!q.options?9:0)+(covered.has(q.unit)?0:14)+(x?.lastDay===today?-85:0)+(seen.has(q.id)?-300:0)+(picked.has(key)?-400:0)+Math.random()*18;
-    if(score>high){high=score;best={id:q.id,kind,area:c.area,key}}}
-   if(!best)return;used.add(best.id);picked.add(best.key);covered.add(byId.get(best.id).unit);quotas[best.kind]--;out.push(best)
+    const signal=targets.get(key),pace=signal?.pace;
+    const variant=signal&&q.id!==signal.original;
+    // Never force an out-of-scope question, remove a skill slot, or override a newer attempt.
+    let adjustment=0;
+    if(pace==='space')adjustment=kind==='修复'?0:x.due===today?-70:variant&&targeted<3?28:0;
+    else if(signal&&targeted<3){
+     if(pace==='contrast')adjustment=80+(variant?55:0)+(q.options?18:0);
+     if(pace==='support')adjustment=82+(q.level<signal.level?55:0)+(variant?24:0)+(q.options?12:0);
+     if(pace==='practice')adjustment=32+(variant?32:0)+(q.type===signal.type?12:0);
+    }
+    const score=adjustment+(kind==='修复'?quotas.修复>0?105:38:kind==='回访'?quotas.回访>0?85:32:kind==='探测'?quotas.探测>0?68:26:0)+(x?.last?.qid!==q.id&&x?9:0)+(!q.options&&x?.level===1?12:0)+(q.unit===focus?5:0)+(mode>=2?q.level*6:0)+(mode===1&&w.saved.includes(q.id)?95:0)+(mode===3&&!q.options?9:0)+(covered.has(q.unit)?0:14)+(x?.lastDay===today?-85:0)+(seen.has(q.id)?-300:0)+(picked.has(key)?-400:0)+Math.random()*18;
+    if(score>high){high=score;best={id:q.id,kind,area:c.area,key,...(adjustment>0?{pace}: {})}}}
+   if(!best)return;if(best.pace)targeted++;used.add(best.id);picked.add(best.key);covered.add(byId.get(best.id).unit);quotas[best.kind]--;out.push(best)
   }
   [0,0,1,2,3,4,5,6].forEach(select);return out
  }
@@ -110,7 +134,7 @@ U6|不定代词|I asked two guides. ___ of them knew the way, so I had to use a 
  }
  function play(s,r,q,submitted,hint,reveal,options){const c=index.get(q.id),i=r.results.length-(submitted?1:0);
   return `<section class="nw-strip ${submitted&&r.results.at(-1)?.correct?'nw-hit':''}"><div class="nw-kicker">${modes[r.mode]}　${i+1} / ${r.plan.length}　<span id="nw-clock">${clock(r)}</span></div><div class="nw-steps">${r.plan.map((v,k)=>`<i class="${r.results[k]?r.results[k].correct?'lit':'mid':k===i?'here':''}"></i>`).join('')}</div><div class="nw-towers">${towers.map((t,k)=>`<span class="${k===tower[c.area]?'hot':''}">${t}<b>${r.results.some((h,j)=>h.correct&&tower[r.plan[j].area]===k)?'◆':'◇'}</b></span>`).join('')}</div></section><section class="panel nw-question"><div class="nw-line"><span class="tag">${['词汇','词转','三态','时态','比较等级','语法','微语境'][c.area]} · ${esc(q.unit)}</span>${btn('暂停并返回','nw-exit','','light small')}</div>
- <div class="q-prompt">${esc(q.prompt)}</div>${q.type==='dictation'?`<div class="nw-actions">${btn('▶ 听单词','listen','','light')}${btn('慢速','listen','data-slow="1"','light')}${!submitted?btn('看中文','clue','','light small'):''}</div>${reveal?esc(q.clue):''}`:''}
+ ${instructions[r.plan[i]?.pace]?`<p class="sub">${instructions[r.plan[i].pace]}</p>`:''}<div class="q-prompt">${esc(q.prompt)}</div>${q.type==='dictation'?`<div class="nw-actions">${btn('▶ 听单词','listen','','light')}${btn('慢速','listen','data-slow="1"','light')}${!submitted?btn('看中文','clue','','light small'):''}</div>${reveal?esc(q.clue):''}`:''}
  ${q.options?options(q):`<input id="answer" class="answer-input" aria-label="输入英文答案" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="输入英文…" ${submitted?'disabled':''} value="${esc(submitted?r.results.at(-1).input:r.draft||'')}">`}
  ${q.clock&&!submitted?api.coach.lookup(q):''}${hint?`<p>${esc(api.lex?.hint(q)??q.hint)}</p>`:''}${submitted?feedback(q,r):`<div class="nw-actions">${btn('提示','hint','','light small')}${btn(r.unsure?'✓ 没把握':'没把握','nw-unsure','','light small')}${btn('提交 →','submit','','nw-go')}</div><p class="sub">没把握也可以提交，答对照常奖励。${r.ms>=300000?'时间到了，完成本题就收官。':''}</p>`}</section>`
  }

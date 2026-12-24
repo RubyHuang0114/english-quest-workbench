@@ -8,3 +8,14 @@ record(false);t+=86400000;assert.equal(w.limit(),4);assert(w.plan(s).some(x=>x.k
 for(const u of w.units){s.watch.units=[u];const p=w.plan(s);assert(p.every(x=>[u,'动词表','完成时'].includes(w.byId.get(x.id).unit)||w.byId.get(x.id).alsoUnits?.includes(u)));assert.equal(p.length,8)}
 console.log('PASS: scope, daily mix, repair, spacing, weekends',w.index.size,new Set([...w.index.values()].map(x=>x.key)).size)
 
+require('./modules/practice-time.js');
+const testCards=[...w.index.values()].filter(c=>c.area===4&&c.q.id.endsWith('-0'));
+const focus=testCards[0],others=[...new Map(testCards.filter(c=>c.key!==focus.key).map(c=>[c.key,c])).values()].slice(0,4);
+function checkPace(sec,correct,count,expected){
+ const history=[],rows=[],model={history,mistakes:{},practiceTimes:[{group:'s1',rows}]};
+ [focus,...others].slice(0,count).forEach(({q},i)=>{const at=t-86400000+i,ok=i?true:correct;history.push({qid:q.id,time:at,correct:ok});rows.push({id:q.id,i,t:at-10000,at,a:i?10000:sec*1000,f:0,result:ok?'正确':'错误'})});
+ const pt=createPracticeTime({state:()=>model,questions:REVIEW_DATA.questions,types:{}}),watch=createWatch(REVIEW_DATA,{cross:pt.cross});
+ for(let i=0;i<20;i++){const chosen=watch.plan(model).find(c=>c.area===4);assert.equal(chosen.pace,expected);if(expected){assert.equal(chosen.key,focus.key);assert.notEqual(chosen.id,focus.q.id)}}
+ history.push({qid:focus.q.id,time:t,correct:true});assert(!watch.plan(model).some(x=>x.pace));
+}
+checkPace(3,false,5,'contrast');checkPace(20,false,5,'support');checkPace(20,true,5,'practice');checkPace(3,true,5,undefined);checkPace(3,false,4,undefined);console.log('PASS: adaptive selection uses eligible timed attempts and retires stale signals');
