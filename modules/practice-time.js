@@ -6,7 +6,7 @@ window.createPracticeTime=({state,save,types,skills,questions})=>{
  const stamp=t=>{const d=new Date(t),pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
  const total=v=>v.pre+sum(v.rows,r=>r.a+r.f);
  const label=q=>q.chunks?'长难句拆解':q.cloze&&q.options?'语篇语法选择':q.isForm?'词性转换':q.group==='degree'?'比较等级':q.paper&&q.no>=39&&q.no<=57?'选词填空':q.skill==='verbs'?'动词三态·'+types[q.type]:q.skill==='tenses'?'时态·'+types[q.type]:types[q.type]||q.type;
- const name=s=>s.night?'夜间守卫 · '+['城市巡防','基地维修','精英突袭','综合检测'][s.run.mode]:s.skill==='review'?'错题回访':s.skill==='mixed'?'混合演练':s.queue[0]?.paper?'12 月作业':s.queue[0]?.clock?'时间与长难句':s.queue.every(q=>q.isForm)?'词性转换':skills[s.skill]?.name||'专项练习';
+ const name=s=>s.night?'夜间守卫 · '+['城市巡防','基地维修','精英突袭','综合检测'][s.run.mode]:s.skill==='review'?'错题回访':s.skill==='mixed'?'混合演练':s.queue[0]?.paper?'时间介词与情境应用':s.queue[0]?.clock?'时间与长难句':s.queue.every(q=>q.isForm)?'词性转换':skills[s.skill]?.name||'专项练习';
  let visit=null,owner=null,phase='',row=null,since=null,away=false;
  function tick(){const t=Date.now();if(!visit||since===null)return;const elapsed=Math.max(0,t-since);since=t;visit.end=t;if(phase==='pre')visit.pre+=elapsed;else if(row)row[phase]+=elapsed}
  function suspend(){if(!visit||since===null)return;tick();since=null;save()}
@@ -97,7 +97,7 @@ window.createPracticeTime=({state,save,types,skills,questions})=>{
    table(['题型','提交','累计作答','累计解析','总停留','平均作答','作答中位数','答对 / 提交'],group(rows,kind).sort((a,b)=>sum(b[1],time)-sum(a[1],time)).map(([k,rs])=>{const a=rs.filter(r=>r.at);return [k,a.length,fmt(sum(rs,r=>r.a)),fmt(sum(rs,r=>r.f)),fmt(sum(rs,time)),a.length?fmt(sum(a,r=>r.a)/a.length):'—',median(a),a.length?`${a.filter(r=>r.result==='正确').length}/${a.length}`:'—']}));
    const tags=writeCross(text,table);
    const ids=new Map(log.map((v,i)=>[v,i+1])),groups=new Map();for(const v of log)if(!groups.has(v.group))groups.set(v.group,groups.size+1);
-   text.push('### 每次练习明细（最近在前）','');table(['次 / 组','开始','结束或最后记录','练习','状态','提交','复习','作答','解析','前台合计'],[...log].reverse().map(v=>[`${ids.get(v)} / ${groups.get(v.group)}`,stamp(v.start),stamp(v.end),v.name,v.status,v.rows.filter(r=>r.at).length,fmt(v.pre),fmt(sum(v.rows,r=>r.a)),fmt(sum(v.rows,r=>r.f)),fmt(total(v))]));
+   text.push('### 每次练习明细（最近在前）','');table(['次 / 组','开始','结束或最后记录','练习','状态','提交','复习','作答','解析','前台合计'],[...log].reverse().map(v=>[`${ids.get(v)} / ${groups.get(v.group)}`,stamp(v.start),stamp(v.end),/^12\s*月(?:\s*23\s*日)?\s*作业$/.test(v.name)?'时间介词与情境应用':v.name,v.status,v.rows.filter(r=>r.at).length,fmt(v.pre),fmt(sum(v.rows,r=>r.a)),fmt(sum(v.rows,r=>r.f)),fmt(total(v))]));
    text.push('### 逐题明细','');table(['次','进入题目','提交时间','题型','单元 / 题号','作答','解析','总停留','结果','耗时分档'],[...log].reverse().flatMap(v=>v.rows.map(r=>{const q=byId.get(r.id);return [ids.get(v),stamp(r.t),r.at?stamp(r.at):'—',kind(r),`${q?.unit||''} · ${q?.no||r.id}`,fmt(r.a),fmt(r.f),fmt(time(r)),(r.result||(r.replay?'续看解析':'未提交'))+(r.help?'（辅助或没把握）':''),tags.get(r)||'—']})));
   }else text.push('暂时没有实测时长。完成新版的第一组练习后，这里会显示每次用时、题型对比和逐题记录。','');
   if(old.length){text.push('### 旧版提交记录','','旧版仅保存提交时间。以下为每组首末提交，不代表实际起止时间，不参与耗时统计。','');table(['首次提交','末次提交','题次'],group(old,h=>h.session||h.time).reverse().map(([,hs])=>[stamp(hs[0].time),stamp(hs.at(-1).time),hs.length]))}

@@ -30,7 +30,7 @@ U6|不定代词|I asked two guides. ___ of them knew the way, so I had to use a 
  const timeline=['现在完成','一般过去','过去完成','现在完成','现在完成','过去完成','一般过去','had 的辨析','had 的辨析','have 的辨析','过去分词','过去完成','延续性动词','been / gone','been / gone','过去完成','already / yet','时间介词','时间介词','过去完成','时态线索','时态线索','过去完成','时态线索'];
  function classify(q){
   if(q.isForm)return [1,q.lex+' → '+answer(q).toLowerCase()];
-  if(q.paper)return q.paper===6?[5,'12月作业 · '+q.rule]:null;
+  if(q.paper)return q.paper===6?[5,q.unit+' · '+q.rule]:null;
   if(q.clock)return q.chunks?null:[q.clock==='pair'?6:5,'时间专项 · '+q.topic];
   if(q.cloze||q.parentId||q.passage||q.prompt.length>165)return;
   const id=q.id,n=Number(id.slice(1)),a=answer(q),p=q.prompt;
