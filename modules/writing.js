@@ -1,4 +1,4 @@
-window.createWriting=({getState,save,esc,toast})=>{
+window.createWriting=({getState,save,esc,toast,track,record})=>{
  const book=window.WRITING_BOOK;
  let unit=0,version=1,tab='read',speed=1,hidden=false,player=null,modelKey='',cursor=0,pause=false,mode='',gap=0,timer=0,token=0;
  const count=s=>(s.match(/C\+\+|\d+(?:,\d{3})*|[A-Za-z]+(?:[’'\-][A-Za-z]+)*/g)||[]).length;
@@ -11,6 +11,7 @@ window.createWriting=({getState,save,esc,toast})=>{
  const click=(a,label,cls='')=>`<button type="button" class="wb-button ${cls}" data-wb="${a}">${label}</button>`;
  const sound=(k,label,cls='')=>`<button type="button" class="wb-sound ${cls}" data-voice="${k}" aria-label="${esc(label)}">▶</button>`;
  const entry=()=>`<div class="wb-entries"><button data-nav="compose"><small>WRITE　 /　U1—U6</small><b>作文专题 ↗</b><span>审题 · 19 道仿写 · 独立成篇</span></button><button data-nav="recite"><small>READ ALOUD　 /　12 篇</small><b>写作范文理解背诵 ↗</b><span>点词听音 · 逐句领读 · 遮盖回忆</span></button></div>`;
+ function studyInfo(reading,part){return {key:reading?'model-'+sid():'draft-'+unit,title:`U${unit+1} · ${reading?model().label:current().zh+' · 练写'}`,part:part||(reading?(hidden?'遮盖复述':tab==='read'?'范文阅读与领读':tab==='study'?'理解与拆句':'重点背诵与默写'):'审题构思')}}
  function page(reading){const u=current(),m=model();return `<div class="wb"><div class="wb-head"><div><div class="eyebrow">WRITING STUDIO　/　7A</div><h1>${reading?'写作范文理解背诵':'作文专题'}</h1></div>${click('switch',reading?'去同题练写 →':'读同题范文 →')}</div><label class="wb-pick">切换单元 <select id="wb-unit" aria-label="切换写作单元">${book.map((x,i)=>`<option value="${i}" ${unit===i?'selected':''}>U${i+1}　${x.zh}</option>`).join('')}</select></label><div class="wb-units">${book.map((x,i)=>click('unit'+i,`<small>U${i+1}</small>${x.zh}`,unit===i?'active':'')).join('')}</div>
  <div class="wb-topic"><small>UNIT ${unit+1}　 /　${u.unit}　·　讲义第 ${u.pages} 页</small><h2>${u.name}</h2><p>${u.focus}</p>${reading?`<div class="wb-row">${u.models.map((x,i)=>click('version'+i,`${i?'补充':'原文'} · ${x.label}`,i===version?'active':'')).join('')}</div>`:''}</div>
  ${reading?reader(u,m):compose(u)}<div class="source-note">材料：《七上单元英语作文》；原文按讲义转录，学习时按文意分段。补充范文与仿写解答由工作台编写。近两学年对照取自此前提供的专项讲义和情境练习的题源标注，属于考点迁移，不代表全市统一评分细则。</div></div>`}
@@ -45,19 +46,22 @@ window.createWriting=({getState,save,esc,toast})=>{
   const fail=()=>{if(stamp===token){stop();toast('音频未能播放，请重试或检查浏览器的声音权限。')}};p.onerror=fail;p.src=`modules/voice-writing/${modelKey}${k}.wav`;p.playbackRate=speed;p.play().catch(fail)}load(key)
  }
  function bind(reading,refresh,nav){const root=el('.wb');if(!root)return;const s=store();tally();
-  root.querySelectorAll('[data-write]').forEach(x=>x.oninput=()=>{s[x.dataset.write]=x.value;if(x.dataset.write==='draft'){root.querySelectorAll('[data-wcheck]').forEach(c=>{c.checked=false;s['check'+c.dataset.wcheck]=false});el('#wb-verdict').textContent='';tally()}if(x.dataset.write.startsWith('mem'))x.closest('.wb-imit').querySelector('.wb-answer').innerHTML='';save()});
-  root.querySelectorAll('[data-wcheck]').forEach(x=>x.onchange=()=>{s['check'+x.dataset.wcheck]=x.checked;el('#wb-verdict').textContent='';save()});
+  const selectField=x=>{if(reading)return;const k=x.dataset.write||'';track(studyInfo(false,x.hasAttribute('data-wcheck')?'作文自查':k==='draft'?'正文写作':k.startsWith('imit')?'佳句仿写':'审题构思'))};
+  root.querySelectorAll('[data-write],[data-wcheck]').forEach(x=>x.onfocus=()=>selectField(x));
+  if(!reading)root.querySelectorAll('section').forEach((section,i)=>section.addEventListener('pointerdown',e=>{if(!e.target.closest('input,textarea,[data-wb]'))track(studyInfo(false,['审题构思','审题构思','佳句仿写','正文写作'][i]))}));
+  root.querySelectorAll('[data-write]').forEach(x=>x.oninput=()=>{selectField(x);s[x.dataset.write]=x.value;if(x.dataset.write==='draft'){record('words',count(x.value));root.querySelectorAll('[data-wcheck]').forEach(c=>{c.checked=false;s['check'+c.dataset.wcheck]=false});el('#wb-verdict').textContent='';tally()}if(x.dataset.write.startsWith('mem'))x.closest('.wb-imit').querySelector('.wb-answer').innerHTML='';save()});
+  root.querySelectorAll('[data-wcheck]').forEach(x=>x.onchange=()=>{selectField(x);s['check'+x.dataset.wcheck]=x.checked;el('#wb-verdict').textContent='';save()});
   const picker=el('#wb-unit');if(picker)picker.onchange=()=>root.querySelector('[data-wb="unit'+picker.value+'"]').click();
   const rate=el('#wb-speed');if(rate)rate.onchange=()=>{speed=Number(rate.value);if(player)player.playbackRate=speed};
-  root.onclick=e=>{const voice=e.target.closest('[data-voice]'),line=e.target.closest('[data-line]');if(voice||line)return play(voice?.dataset.voice||line.dataset.line);
+  root.onclick=e=>{const voice=e.target.closest('[data-voice]'),line=e.target.closest('[data-line]');if(voice||line){const key=voice?.dataset.voice||line.dataset.line;record(key.startsWith('w')?'单词点读':'听单句');return play(key)}
    const b=e.target.closest('[data-wb]');if(!b)return;const k=b.dataset.wb,i=Number(k.at(-1));
    if(k==='pause'){if(!player)return status('请先选择整篇听或逐句领读。');if(pause){pause=false;if(gap){if(cursor+1>=sequence().length)return stop();return play(sequence()[cursor+1],mode)}player.play().catch(()=>toast('请重听本句。'));status('继续播放')}else{pause=true;clearTimeout(timer);player.pause();status('已暂停 · 点继续恢复')}return}
-   if(k==='all'||k==='echo')return play(sequence()[0],k);
+   if(k==='all'||k==='echo'){record(k==='echo'?'逐句领读':'整篇听');return play(sequence()[0],k)}
    if(k==='again')return play(sequence()[cursor]||sequence()[0],mode==='echo'?'echo':'single');if(k==='stop')return stop();
-   if(k==='review'){const u=current(),n=count(s.draft||''),left=[...root.querySelectorAll('[data-wcheck]')].filter(x=>!x.checked);el('#wb-verdict').textContent=!n?'先写一版正文。':!u.about&&n<u.min?'还差 '+(u.min-n)+' 词。选一个动作或理由展开。':left.length?'先补查：'+left[0].parentNode.textContent.trim():'已完成自查。读一遍，看看每个观点是否有细节支持。';return}
-   if(k.startsWith('quiz')){const q=model().question;el('#wb-reason').textContent=(i===1?'✓ 判断正确。':'再看证据。')+q[3];return}
+   if(k==='review'){track(studyInfo(false,'作文自查'));record('查看自查');const u=current(),n=count(s.draft||''),left=[...root.querySelectorAll('[data-wcheck]')].filter(x=>!x.checked);el('#wb-verdict').textContent=!n?'先写一版正文。':!u.about&&n<u.min?'还差 '+(u.min-n)+' 词。选一个动作或理由展开。':left.length?'先补查：'+left[0].parentNode.textContent.trim():'已完成自查。读一遍，看看每个观点是否有细节支持。';return}
+   if(k.startsWith('quiz')){record('理解检测');const q=model().question;el('#wb-reason').textContent=(i===1?'✓ 判断正确。':'再看证据。')+q[3];return}
    if(k.startsWith('match')||k.startsWith('reveal')){const [n,,key,tip]=model().keys[i],a=sentences()[n],v=s['mem'+version+'-'+i]||'',box=el('#wb-key'+i);if(k.startsWith('match')&&!v.trim()){box.textContent='先试着写一句，或选择看原句。';return}
-    const x=normalize(v).split(' '),y=normalize(a).split(' '),at=y.findIndex((w,j)=>w!==x[j]);const message=k.startsWith('reveal')?'原句对照':normalize(a)===normalize(v)?'✓ 与原句一致。':at<0?'末尾比原句多了词。':`从第 ${at+1} 个词开始核对：${x[at]||'未写'} → ${y[at]}。`;
+    if(k.startsWith('match'))record('默写核对');const x=normalize(v).split(' '),y=normalize(a).split(' '),at=y.findIndex((w,j)=>w!==x[j]);const message=k.startsWith('reveal')?'原句对照':normalize(a)===normalize(v)?'✓ 与原句一致。':at<0?'末尾比原句多了词。':`从第 ${at+1} 个词开始核对：${x[at]||'未写'} → ${y[at]}。`;
     box.innerHTML=`<p>${esc(message)}</p><p>${esc(a).replace(esc(key),'<b class="wb-c1">'+esc(key)+'</b>')}</p><p>${tip}</p>`;return}
    stop();if(k==='switch'){tab='read';hidden=false;cursor=0;return nav(reading?'compose':'recite')}
    if(k.startsWith('unit')){unit=i;cursor=0;tab='read';hidden=false;version=1}
@@ -68,5 +72,5 @@ window.createWriting=({getState,save,esc,toast})=>{
  }
  function rootScroll(){el('.wb')?.scrollIntoView({block:'start'})}
  if(typeof window.addEventListener==='function'){window.addEventListener('pagehide',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden&&player)stop()})}
- return {entry,page,bind,stop,count};
+ return {entry,page,bind,stop,count,studyInfo};
 };
