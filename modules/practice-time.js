@@ -6,7 +6,7 @@ window.createPracticeTime=({state,save,types,skills,questions,readonly=false})=>
  const stamp=t=>{const d=new Date(t),pad=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
  const total=v=>writingMs(v)+v.pre+sum(v.rows,r=>r.a+r.f);
  const label=q=>q.chunks?'长难句拆解':q.cloze&&q.options?'语篇语法选择':q.isForm?'词性转换':q.group==='degree'?'比较等级':q.paper&&q.no>=39&&q.no<=57?'选词填空':q.skill==='verbs'?'动词三态·'+types[q.type]:q.skill==='tenses'?'时态·'+types[q.type]:types[q.type]||q.type;
- const name=s=>s.night?'夜间守卫 · '+['城市巡防','基地维修','精英突袭','综合检测'][s.run.mode]:s.skill==='review'?'错题回访':s.skill==='mixed'?'混合演练':s.queue[0]?.paper?'时间介词与情境应用':s.queue[0]?.clock?'时间与长难句':s.queue.every(q=>q.isForm)?'词性转换':skills[s.skill]?.name||'专项练习';
+ const name=s=>s.arcade?'期末游戏厅 · '+(s.arcade.level<0?'复活赛':'第 '+(s.arcade.level+1)+' 关'):s.night?'夜间守卫 · '+['城市巡防','基地维修','精英突袭','综合检测'][s.run.mode]:s.skill==='review'?'错题回访':s.skill==='mixed'?'混合演练':s.queue[0]?.paper?'时间介词与情境应用':s.queue[0]?.clock?'时间与长难句':s.queue.every(q=>q.isForm)?'词性转换':skills[s.skill]?.name||'专项练习';
  let visit=null,owner=null,phase='',row=null,since=null,away=false;
  const writingKinds=['审题构思','佳句仿写','正文写作','作文自查','范文阅读与领读','理解与拆句','重点背诵与默写','遮盖复述','场景仿写'];
  const writingMs=v=>v.writing?sum(Object.values(v.writing.parts),n=>n):0;
@@ -51,7 +51,7 @@ window.createPracticeTime=({state,save,types,skills,questions,readonly=false})=>
   if(!visit){const log=state().practiceTimes??=[];owner=s;visit={group:s.id,name:name(s),start:t,end:t,pre:0,rows:[],status:'未完成'};log.push(visit);if(log.length>750)log.splice(0,log.length-750)}
   phase=next;
   if(phase!=='pre'){
-   if(!row||row.i!==s.index){row={i:s.index,id:s.queue[s.index].id,t,a:0,f:0};visit.rows.push(row);if(submitted)row.replay=true}
+   if(!row||row.i!==s.index||s.arcade&&next==='a'&&row.at){row={i:s.index,id:s.queue[s.index].id,t,a:0,f:0};visit.rows.push(row);if(submitted)row.replay=true}
    if(submitted&&!row.replay){const h=s.results.at(-1);row.result=h.correct?'正确':'错误';row.at=h.time;row.help=!!(h.hinted||h.unsure);h.timed=true}
   }
   resume();save()
